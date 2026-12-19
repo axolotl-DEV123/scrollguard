@@ -47,9 +47,14 @@ public class ScrollService extends AccessibilityService {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             handler.postDelayed(this, 1000);
+            // Screen off: skip before fetching the window tree, to save battery.
+            if (!getSystemService(PowerManager.class).isInteractive()) {
+                hideOverlay();
+                return;
+            }
             AccessibilityNodeInfo root = getRootInActiveWindow();
             String pkg = root == null ? "" : String.valueOf(root.getPackageName());
-            if (!getSystemService(PowerManager.class).isInteractive() || !watching(root, pkg)) {
+            if (!watching(root, pkg)) {
                 hideOverlay();
                 return;
             }
@@ -127,7 +132,9 @@ public class ScrollService extends AccessibilityService {
         if (root == null || !pkg.contentEquals(String.valueOf(root.getPackageName()))) return;
         String page = shortPage(root, pkg);
         if (page == null) return;
-        if (lastShort != null && !page.equals(lastShort)) {
+        page = pkg + " " + page;
+        // Only a change within the same browser is a swipe; switching browsers is not.
+        if (lastShort != null && lastShort.startsWith(pkg + " ") && !page.equals(lastShort)) {
             lastShort = page;
             swiped(pkg);
         }

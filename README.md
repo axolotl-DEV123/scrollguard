@@ -17,6 +17,7 @@ Android app (8.0+) that counts swipes and time lost in YouTube Shorts, TikTok, R
 
 1. Download the APK from the [Releases](../../releases) page and open it.
 2. Open ScrollGuard and tap **Enable detection**, then turn ScrollGuard on.
+If Android says the app was blocked because it can access sensitive data, install over USB instead: turn on USB debugging and run `adb install` with the APK (Samsung: turn Auto Blocker off first, and back on afterwards).
 3. Android 13+: if it says "restricted setting", go to Settings > Apps > ScrollGuard > ⋮ > **Allow restricted settings**, then repeat step 2.
 
 ## Limits you should know
@@ -25,7 +26,7 @@ Android app (8.0+) that counts swipes and time lost in YouTube Shorts, TikTok, R
 - Detection reads Android scroll events. It cannot tell every app's short-video feed from its other full-screen lists, so scrolling an Instagram or Facebook home feed can count too.
 - App updates can change how they report scrolling, which can change the count.
 - In the YouTube app and in browsers, time counts while a short is on screen. In other apps it stops 3 minutes after the last swipe.
-- Tested on a Galaxy S22+ with YouTube and Brave. Other apps and browsers are untested.
+- Tested on a Galaxy S22+ with YouTube, Brave and Chrome. Other apps and browsers are untested.
 
 ## Build
 
