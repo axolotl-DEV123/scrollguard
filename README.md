@@ -27,7 +27,9 @@ If Android says the app was blocked because it can access sensitive data, instal
 - **No ordinary app can be impossible to bypass.** Strict mode closes Settings screens that show ScrollGuard and blocks direct uninstall. With a limit set, it also blocks the apps while automatic date, time or time zone is off. Safe mode, `adb` and a factory reset still get around it.
 - Detection reads Android scroll events. It cannot tell every app's short-video feed from its other full-screen lists, so scrolling an Instagram or Facebook home feed can count too.
 - App updates can change how they report scrolling, which can change the count.
-- In the YouTube app and in browsers, time counts while a short is on screen. In other apps it stops 3 minutes after the last swipe.
+- In the YouTube app and in browsers, time counts while a short is on screen and playing. In other apps it also stops 3 minutes after the last swipe.
+- Pause is detected from sound only. A muted video still counts while paused, and music from another app makes a paused video count.
+- Half swipes that snap back are filtered in the YouTube app. Browsers count address changes. TikTok, Instagram and Facebook use a general counter that is untested.
 - Tested on a Galaxy S22+ with YouTube, Brave and Chrome. Other apps and browsers are untested.
 
 ## Build

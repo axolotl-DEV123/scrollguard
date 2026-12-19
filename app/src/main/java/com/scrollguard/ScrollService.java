@@ -132,8 +132,10 @@ public class ScrollService extends AccessibilityService {
         } else if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED && isSwipeSource(pkg, event)) {
             if (pkg.equals(YOUTUBE) && Build.VERSION.SDK_INT >= 28) {
                 // Shorts reports distances, so count only pages that really changed, not half swipes.
+                AccessibilityNodeInfo source = event.getSource();
+                if (source == null) return;
                 Rect page = new Rect();
-                event.getSource().getBoundsInScreen(page);
+                source.getBoundsInScreen(page);
                 int pages = pager.onScroll(event.getScrollDeltaY(), page.height(), event.getEventTime());
                 for (int i = 0; i < pages; i++) swiped(pkg);
             } else if (counter.onScroll(pkg, event.getFromIndex(), event.getToIndex(), event.getEventTime())) {
