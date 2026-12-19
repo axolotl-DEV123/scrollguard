@@ -5,6 +5,8 @@ Android app (8.0+) that counts swipes and time lost in YouTube Shorts, TikTok, R
 ## Features
 
 - Swipe counter and time lost, today and for the past hour, day, week, month and year
+- On-screen counter: lost time (hh:mm:ss), swipes or both
+- Shorts and Reels in Chrome, Brave, Edge, Samsung Internet and Firefox, read from the address bar
 - Daily limit by swipes and/or minutes
 - Looser limits only take effect the next day
 - Strict mode against disabling or uninstalling
@@ -20,9 +22,10 @@ Android app (8.0+) that counts swipes and time lost in YouTube Shorts, TikTok, R
 ## Limits you should know
 
 - **No ordinary app can be impossible to bypass.** Strict mode closes Settings screens that show ScrollGuard and blocks direct uninstall. With a limit set, it also blocks the apps while automatic date, time or time zone is off. Safe mode, `adb` and a factory reset still get around it.
-- Detection reads Android scroll events. It cannot tell every app's short-video feed from its other full-screen lists, so scrolling a YouTube or Instagram home feed can count too.
+- Detection reads Android scroll events. It cannot tell every app's short-video feed from its other full-screen lists, so scrolling an Instagram or Facebook home feed can count too.
 - App updates can change how they report scrolling, which can change the count.
-- Time counts while you keep swiping. It stops 3 minutes after the last swipe.
+- In the YouTube app and in browsers, time counts while a short is on screen. In other apps it stops 3 minutes after the last swipe.
+- Tested on a Galaxy S22+ with YouTube and Brave. Other apps and browsers are untested.
 
 ## Build
 

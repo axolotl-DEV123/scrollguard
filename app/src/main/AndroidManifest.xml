@@ -13,7 +13,7 @@
         android:allowBackup="false"
         android:icon="@drawable/icon"
         android:label="ScrollGuard"
-        android:theme="@android:style/Theme.DeviceDefault">
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>

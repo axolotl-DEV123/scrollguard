@@ -36,6 +36,22 @@ public class CoreTest {
         assertFalse(Core.loosens(0, 50));
     }
 
+    @Test public void shortPagesAreRecognisedByAddress() {
+        assertEquals("m.youtube.com/shorts/jl-5M-gZ_Z0", Core.shortPage("m.youtube.com/shorts/jl-5M-gZ_Z0?feature=share"));
+        assertNotNull(Core.shortPage("https://www.instagram.com/reels/abc/"));
+        assertNotNull(Core.shortPage("tiktok.com/@a.b/video/123"));
+        assertNull(Core.shortPage("m.youtube.com/watch?v=x"));
+        assertNull(Core.shortPage("m.youtube.com/shorts/")); // loading, not a video yet
+        assertNotNull(Core.shortPage("tiktok.com/foryou"));
+        assertNull(Core.shortPage("google.com/search?q=youtube.com/shorts/"));
+        assertNull(Core.shortPage("youtube shorts"));
+    }
+
+    @Test public void clockFormat() {
+        assertEquals("00:00:25", Core.clock(25));
+        assertEquals("01:02:03", Core.clock(3723));
+    }
+
     @Test public void goalShrinksWeekly() {
         assertEquals(100, Core.goal(100, 10, 0));
         assertEquals(81, Core.goal(100, 10, 2));

@@ -25,16 +25,19 @@ public class ChartView extends View {
     @Override protected void onDraw(Canvas canvas) {
         int max = 1;
         for (int v : values) max = Math.max(max, v);
+        float dp = getResources().getDisplayMetrics().density;
         float text = 12 * getResources().getDisplayMetrics().scaledDensity;
         float width = (float) getWidth() / Math.max(1, values.length);
-        float height = getHeight() - text * 1.5f;
-        paint.setColor(0xFFE53935);
+        float height = getHeight() - text * 1.8f;
         for (int i = 0; i < values.length; i++) {
-            float bar = height * values[i] / max;
-            canvas.drawRect(i * width + 1, getHeight() - bar, (i + 1) * width - 1, getHeight(), paint);
+            // Empty slots keep a stub so the time axis stays readable.
+            float bar = Math.max(3 * dp, height * values[i] / max);
+            paint.setColor(values[i] == 0 ? 0xFF2C313C : 0xFFFF4D5A);
+            canvas.drawRoundRect(i * width + dp, getHeight() - bar, (i + 1) * width - dp, getHeight(),
+                    3 * dp, 3 * dp, paint);
         }
-        paint.setColor(0xFF9E9E9E);
+        paint.setColor(0xFF8B93A3);
         paint.setTextSize(text);
-        canvas.drawText("max " + max + " swipes per bar", 0, text, paint);
+        canvas.drawText("peak " + max + " swipes", 0, text, paint);
     }
 }

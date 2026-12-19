@@ -6,7 +6,13 @@ import android.app.admin.DevicePolicyManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.View;
@@ -26,65 +32,95 @@ public class MainActivity extends Activity {
     private static final String[] RANGES = {"Hour", "Day", "Week", "Month", "Year"};
     private static final long[] RANGE_MINUTES = {60, 1440, 7 * 1440, 30 * 1440, 365 * 1440};
     private static final int[] RANGE_BARS = {12, 24, 7, 30, 12};
+    /** Order matches the Store.OVERLAY_ constants. */
+    private static final String[] OVERLAYS = {"Off", "Time", "Swipes", "Both"};
+
+    private static final int BACKGROUND = 0xFF0F1115, CARD = 0xFF1A1D24, FIELD = 0xFF262A34,
+            ACCENT = 0xFFFF4D5A, TEXT = 0xFFF2F3F5, MUTED = 0xFF8B93A3;
 
     private Store store;
-    private LinearLayout page;
-    private TextView status, today, rangeText, goalText, lockText;
-    private Button enable, strict;
+    private LinearLayout page, setup;
+    private TextView timeToday, swipesToday, blocked, rangeText, goalText;
+    private Button strict;
+    private final Button[] rangeChips = new Button[RANGES.length];
+    private final Button[] overlayChips = new Button[OVERLAYS.length];
     private ChartView chart;
     private EditText limitSwipes, limitMinutes, goalSwipes, goalMinutes, goalPercent;
     private int range = 1;
+    private boolean detecting;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable live = new Runnable() {
+        @Override public void run() {
+            refresh();
+            handler.postDelayed(this, 2000);
+        }
+    };
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         store = Store.get(this);
-        page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
-        page.setPadding(pad, pad, pad, pad);
+        getWindow().setStatusBarColor(BACKGROUND);
+        getWindow().setNavigationBarColor(BACKGROUND);
+        page = column();
+        page.setPadding(dp(16), dp(20), dp(16), dp(32));
         ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(BACKGROUND);
         scroll.addView(page);
         setContentView(scroll);
 
-        status = text(page, "", 14);
-        enable = button(page, "Enable detection", v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        TextView title = text(page, "ScrollGuard", 28, TEXT);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
 
-        text(page, "Today", 22);
-        today = text(page, "", 18);
-        goalText = text(page, "", 14);
+        setup = card("Detection is off");
+        text(setup, "Tap below, open Installed apps and turn on ScrollGuard. If Android says \"restricted "
+                + "setting\": Settings > Apps > ScrollGuard > \u22ee > Allow restricted settings.", 14, MUTED);
+        primary(setup, "Enable detection", v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
-        text(page, "History", 22);
-        LinearLayout ranges = new LinearLayout(this);
-        page.addView(ranges);
-        for (int i = 0; i < RANGES.length; i++) {
-            int index = i;
-            Button b = button(ranges, RANGES[i], v -> {
-                range = index;
-                refresh();
-            });
-            b.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        }
-        rangeText = text(page, "", 16);
+        LinearLayout hero = card("Lost today");
+        timeToday = text(hero, "", 52, TEXT);
+        timeToday.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        timeToday.setFontFeatureSettings("tnum");
+        swipesToday = text(hero, "", 18, ACCENT);
+        blocked = text(hero, "BLOCKED until tomorrow", 14, ACCENT);
+        goalText = text(hero, "", 14, MUTED);
+
+        LinearLayout history = card("History");
+        chips(history, RANGES, rangeChips, i -> {
+            range = i;
+            refresh();
+        });
+        rangeText = text(history, "", 15, TEXT);
         chart = new ChartView(this);
-        page.addView(chart, new LinearLayout.LayoutParams(-1, pad * 10));
+        history.addView(chart, new LinearLayout.LayoutParams(-1, dp(140)));
 
-        text(page, "Daily limit (0 = off)", 22);
-        lockText = text(page, "Tighter limits apply now. Looser ones apply tomorrow.", 14);
-        limitSwipes = number("Max swipes per day", store.limitSwipes());
-        limitMinutes = number("Max minutes per day", store.limitMinutes());
-        button(page, "Save limit", v -> {
+        LinearLayout counter = card("On-screen counter");
+        text(counter, "Shown on top of short videos.", 14, MUTED);
+        chips(counter, OVERLAYS, overlayChips, i -> {
+            store.prefs.edit().putInt("overlay", i).apply();
+            refresh();
+        });
+
+        LinearLayout limit = card("Daily limit");
+        text(limit, "0 = off. Tighter limits apply now, looser ones tomorrow.", 14, MUTED);
+        limitSwipes = number(limit, "Max swipes per day", store.limitSwipes());
+        limitMinutes = number(limit, "Max minutes per day", store.limitMinutes());
+        primary(limit, "Save limit", v -> {
             boolean later = store.setLimits(value(limitSwipes), value(limitMinutes));
             toast(later ? "Looser limit starts tomorrow" : "Limit saved");
             refresh();
         });
-        button(page, "Choose tracked and blocked apps", v -> chooseApps());
-        strict = button(page, "", v -> toggleStrict());
 
-        text(page, "Goal: scroll less every week (0 = off)", 22);
-        goalSwipes = number("Starting swipes per day", store.prefs.getInt("goalSwipes", 0));
-        goalMinutes = number("Starting minutes per day", store.prefs.getInt("goalMin", 0));
-        goalPercent = number("Reduce by % each week", store.prefs.getInt("goalPct", 10));
-        button(page, "Save goal", v -> {
+        LinearLayout blocking = card("Blocking");
+        secondary(blocking, "Choose tracked and blocked apps", v -> chooseApps());
+        strict = secondary(blocking, "", v -> toggleStrict());
+
+        LinearLayout goal = card("Weekly goal");
+        text(goal, "Your target shrinks every week. 0 = off.", 14, MUTED);
+        goalSwipes = number(goal, "Starting swipes per day", store.prefs.getInt("goalSwipes", 0));
+        goalMinutes = number(goal, "Starting minutes per day", store.prefs.getInt("goalMin", 0));
+        goalPercent = number(goal, "Reduce by % each week", store.prefs.getInt("goalPct", 10));
+        primary(goal, "Save goal", v -> {
             store.prefs.edit()
                     .putInt("goalSwipes", value(goalSwipes))
                     .putInt("goalMin", value(goalMinutes))
@@ -98,21 +134,25 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        refresh();
+        handler.post(live);
+    }
+
+    @Override protected void onPause() {
+        handler.removeCallbacks(live);
+        super.onPause();
     }
 
     private void refresh() {
         store.applyPending();
         String enabled = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        boolean on = enabled != null && enabled.contains(getPackageName() + "/");
-        status.setText(on ? "Detection is on." : "Detection is OFF. Tap the button, then turn on ScrollGuard.\n"
-                + "If Android says \"restricted setting\": Settings > Apps > ScrollGuard > \u22ee > Allow restricted settings.");
-        enable.setVisibility(on ? View.GONE : View.VISIBLE);
+        detecting = enabled != null && enabled.contains(getPackageName() + "/");
+        setup.setVisibility(detecting ? View.GONE : View.VISIBLE);
 
         long day = Store.today();
         long[] now = store.total(day, day + 1);
-        today.setText(now[0] + " swipes, " + duration(now[1]) + " lost"
-                + (store.blockedNow() ? "\nBLOCKED until tomorrow" : ""));
+        timeToday.setText(Core.clock(now[1]));
+        swipesToday.setText(now[0] + " swipes");
+        blocked.setVisibility(store.blockedNow() ? View.VISIBLE : View.GONE);
 
         int startSwipes = store.prefs.getInt("goalSwipes", 0), startMinutes = store.prefs.getInt("goalMin", 0);
         int percent = store.prefs.getInt("goalPct", 10);
@@ -127,8 +167,9 @@ public class MainActivity extends Activity {
             goal.append("Time goal ").append(target).append(" min").append(now[1] <= target * 60L ? ": on track\n" : ": over\n");
         }
         long[] week = store.total(day - 6, day + 1), before = store.total(day - 13, day - 6);
-        goal.append("Last 7 days: ").append(week[0]).append(" swipes, ").append(duration(week[1]))
-                .append("\n7 days before: ").append(before[0]).append(" swipes, ").append(duration(before[1]));
+        goal.append("Last 7 days: ").append(Core.clock(week[1])).append(", ").append(week[0])
+                .append(" swipes\n7 days before: ").append(Core.clock(before[1])).append(", ").append(before[0])
+                .append(" swipes");
         goalText.setText(goal);
 
         long minutes = RANGE_MINUTES[range];
@@ -139,9 +180,11 @@ public class MainActivity extends Activity {
             swipes += bars[0][i];
             secs += bars[1][i];
         }
-        rangeText.setText("Past " + RANGES[range].toLowerCase() + ": " + swipes + " swipes, " + duration(secs));
+        rangeText.setText("Past " + RANGES[range].toLowerCase() + ": " + Core.clock(secs) + ", " + swipes + " swipes");
         chart.set(bars[0]);
 
+        select(rangeChips, range);
+        select(overlayChips, store.prefs.getInt("overlay", Store.OVERLAY_OFF));
         strict.setText(!store.strict() ? "Turn on strict mode"
                 : store.strictEnding() ? "Strict mode ends tomorrow (tap to keep it)" : "Strict mode is ON (tap to end tomorrow)");
     }
@@ -152,7 +195,7 @@ public class MainActivity extends Activity {
             refresh();
             return;
         }
-        if (enable.getVisibility() == View.VISIBLE) {
+        if (!detecting) {
             toast("Enable detection first");
             return;
         }
@@ -215,35 +258,118 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    private static String duration(long secs) {
-        return secs < 3600 ? secs / 60 + " min " + secs % 60 + " s" : secs / 3600 + " h " + secs % 3600 / 60 + " min";
+    private int dp(int v) {
+        return (int) (v * getResources().getDisplayMetrics().density);
     }
 
-    private TextView text(LinearLayout parent, String s, int size) {
+    private LinearLayout column() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private GradientDrawable round(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        return d;
+    }
+
+    private LinearLayout card(String heading) {
+        LinearLayout card = column();
+        card.setPadding(dp(18), dp(16), dp(18), dp(16));
+        card.setBackground(round(CARD, 20));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(14);
+        page.addView(card, params);
+        TextView h = text(card, heading.toUpperCase(), 12, MUTED);
+        h.setLetterSpacing(0.12f);
+        if (android.os.Build.VERSION.SDK_INT >= 28) h.setAccessibilityHeading(true);
+        return card;
+    }
+
+    private TextView text(LinearLayout parent, String s, int size, int color) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(size);
-        t.setPadding(0, size, 0, size / 2);
+        t.setTextColor(color);
+        t.setPadding(0, dp(3), 0, dp(3));
         parent.addView(t);
         return t;
     }
 
-    private Button button(LinearLayout parent, String label, View.OnClickListener click) {
+    private Button button(LinearLayout parent, String label, LinearLayout.LayoutParams params, View.OnClickListener click) {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
+        b.setTextSize(14);
+        b.setStateListAnimator(null);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setPadding(dp(4), 0, dp(4), 0);
         b.setOnClickListener(click);
-        parent.addView(b);
+        parent.addView(b, params);
         return b;
     }
 
-    private EditText number(String label, int current) {
-        text(page, label, 14);
+    private void paint(Button b, int fill) {
+        b.setTextColor(TEXT);
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), round(fill, 14), null));
+    }
+
+    private Button wide(LinearLayout parent, String label, int fill, View.OnClickListener click) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(48));
+        params.topMargin = dp(10);
+        Button b = button(parent, label, params, click);
+        paint(b, fill);
+        return b;
+    }
+
+    private Button primary(LinearLayout parent, String label, View.OnClickListener click) {
+        return wide(parent, label, 0xFFD6303E, click);
+    }
+
+    private Button secondary(LinearLayout parent, String label, View.OnClickListener click) {
+        return wide(parent, label, FIELD, click);
+    }
+
+    private interface Pick {
+        void at(int index);
+    }
+
+    private void chips(LinearLayout parent, String[] labels, Button[] out, Pick pick) {
+        LinearLayout row = new LinearLayout(this);
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
+        rowParams.topMargin = dp(8);
+        rowParams.bottomMargin = dp(8);
+        parent.addView(row, rowParams);
+        for (int i = 0; i < labels.length; i++) {
+            int index = i;
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(48), 1);
+            params.leftMargin = dp(2);
+            params.rightMargin = dp(2);
+            out[i] = button(row, labels[i], params, v -> pick.at(index));
+            out[i].setSingleLine(true);
+        }
+    }
+
+    private void select(Button[] chips, int chosen) {
+        for (int i = 0; i < chips.length; i++) {
+            paint(chips[i], i == chosen ? 0xFFD6303E : FIELD);
+            chips[i].setSelected(i == chosen);
+        }
+    }
+
+    private EditText number(LinearLayout parent, String label, int current) {
+        text(parent, label, 13, MUTED).setPadding(0, dp(10), 0, dp(4));
         EditText e = new EditText(this);
         e.setInputType(InputType.TYPE_CLASS_NUMBER);
         e.setText(String.valueOf(current));
+        e.setTextColor(TEXT);
         e.setContentDescription(label);
-        page.addView(e);
+        e.setBackground(round(FIELD, 12));
+        e.setPadding(dp(14), dp(12), dp(14), dp(12));
+        parent.addView(e);
         return e;
     }
 

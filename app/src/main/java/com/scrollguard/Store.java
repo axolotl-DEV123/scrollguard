@@ -21,6 +21,8 @@ final class Store extends SQLiteOpenHelper {
             "com.google.android.youtube", "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",
             "com.instagram.android", "com.facebook.katana", "com.snapchat.android");
 
+    static final int OVERLAY_OFF = 0, OVERLAY_TIME = 1, OVERLAY_SWIPES = 2, OVERLAY_BOTH = 3;
+
     private static Store instance;
     private final Context context;
     final SharedPreferences prefs;
@@ -60,14 +62,12 @@ final class Store extends SQLiteOpenHelper {
 
     /** {swipes, seconds} in [fromDay, toDay), days counted from the epoch in local time. */
     long[] total(long fromDay, long toDay) {
-        long from = startMinute(fromDay), to = startMinute(toDay);
-        long[] sum = new long[2];
-        for (long[] row : since(from)) {
-            if (row[0] >= to) continue;
-            sum[0] += row[1];
-            sum[1] += row[2];
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT TOTAL(swipes),TOTAL(secs) FROM usage WHERE minute>=? AND minute<?",
+                new String[]{String.valueOf(startMinute(fromDay)), String.valueOf(startMinute(toDay))})) {
+            c.moveToFirst();
+            return new long[]{c.getLong(0), c.getLong(1)};
         }
-        return sum;
     }
 
     private static long startMinute(long day) {

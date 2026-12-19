@@ -1,6 +1,9 @@
 package com.scrollguard;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Pure logic, no Android imports, so it runs in plain JUnit. */
 final class Core {
@@ -35,6 +38,20 @@ final class Core {
             lastCount = now;
             return true;
         }
+    }
+
+    private static final Pattern SHORT_URL = Pattern.compile("(?:https?://)?(?:www\\.|m\\.)?(?:"
+            + "youtube\\.com/shorts/|tiktok\\.com/(?:@[^/]+/video/|foryou/?)|instagram\\.com/reels?/|facebook\\.com/reel/"
+            + ")(?:(?<=foryou/?)|[^?#\\s]+)");
+
+    /** The address without its query if it is a short-video page, otherwise null. */
+    static String shortPage(String url) {
+        Matcher m = SHORT_URL.matcher(url.trim());
+        return m.lookingAt() ? m.group() : null;
+    }
+
+    static String clock(long secs) {
+        return String.format(Locale.ROOT, "%02d:%02d:%02d", secs / 3600, secs % 3600 / 60, secs % 60);
     }
 
     static boolean overLimit(int swipes, long secs, int maxSwipes, int maxMinutes) {
