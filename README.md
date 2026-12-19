@@ -7,6 +7,7 @@ Android app (8.0+) that counts swipes and time lost in YouTube Shorts, TikTok, R
 - Swipe counter and time lost, today and for the past hour, day, week, month and year
 - Sessions per app; a break of 5 minutes or less continues the session
 - Paused videos do not add time; half swipes that snap back are not counted in YouTube
+- At the limit, YouTube leaves Shorts with Back and longer videos stay usable; other apps and short-video pages in browsers are sent to the home screen
 - On-screen counter: lost time (hh:mm:ss), swipes or both
 - Shorts and Reels in Chrome, Brave, Edge, Samsung Internet and Firefox, read from the address bar
 - Daily limit by swipes and/or minutes

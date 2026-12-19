@@ -43,6 +43,7 @@ public class ScrollService extends AccessibilityService {
     private String lastShort;
     private long lastSwipe;
     private long lastKick;
+    private long lastToast;
     private long lastCheck;
     private boolean heard;
     private TextView overlay;
@@ -78,13 +79,15 @@ public class ScrollService extends AccessibilityService {
         if (root == null) return false;
         if (URL_BARS.containsKey(pkg)) return shortPage(root, pkg) != null;
         if (!Store.get(this).apps().contains(pkg)) return false;
-        if (pkg.equals(YOUTUBE)) {
-            for (AccessibilityNodeInfo pager : root.findAccessibilityNodeInfosByViewId(SHORTS_PAGER)) {
-                if (pager.isVisibleToUser()) return true;
-            }
-            return false;
-        }
+        if (pkg.equals(YOUTUBE)) return onShorts(root);
         return pkg.equals(feedApp) && SystemClock.elapsedRealtime() - lastSwipe < IDLE_MS;
+    }
+
+    private static boolean onShorts(AccessibilityNodeInfo root) {
+        for (AccessibilityNodeInfo pager : root.findAccessibilityNodeInfosByViewId(SHORTS_PAGER)) {
+            if (pager.isVisibleToUser()) return true;
+        }
+        return false;
     }
 
     private static String shortPage(AccessibilityNodeInfo root, String browser) {
@@ -228,21 +231,31 @@ public class ScrollService extends AccessibilityService {
         // A browser is only blocked on short-video pages, unless you ticked the whole browser.
         if (URL_BARS.containsKey(pkg) && !Store.get(this).apps().contains(pkg)
                 && (root == null || shortPage(root, pkg) == null)) return;
-        kick("Daily limit reached. Blocked until tomorrow.");
+        // YouTube is only blocked on Shorts. Leave with Back: Home would pop the video into picture-in-picture.
+        boolean youtube = pkg.equals(YOUTUBE);
+        if (youtube) {
+            if (root == null || !onShorts(root)) return;
+            // Events arrive faster than the screen changes; a second Back would close the app.
+            if (SystemClock.elapsedRealtime() - lastKick < 1000) return;
+        }
+        kick(youtube ? GLOBAL_ACTION_BACK : GLOBAL_ACTION_HOME, "Daily limit reached. Blocked until tomorrow.");
     }
 
     /** Strict mode: leave any system page that names this app (disable, force stop, uninstall). */
     private void guardSettings() {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root != null && !root.findAccessibilityNodeInfosByText("ScrollGuard").isEmpty()) {
-            kick("Strict mode is on. Turn it off in ScrollGuard (takes effect tomorrow).");
+            kick(GLOBAL_ACTION_HOME, "Strict mode is on. Turn it off in ScrollGuard (takes effect tomorrow).");
         }
     }
 
-    private void kick(String message) {
-        performGlobalAction(GLOBAL_ACTION_HOME);
+    private void kick(int action, String message) {
+        performGlobalAction(action);
         long now = SystemClock.elapsedRealtime();
-        if (now - lastKick > 3000) Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        if (now - lastToast > 3000) {
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            lastToast = now;
+        }
         lastKick = now;
     }
 }
