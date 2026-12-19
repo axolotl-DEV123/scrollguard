@@ -1,0 +1,51 @@
+package com.scrollguard;
+
+import static org.junit.Assert.*;
+
+import org.junit.Test;
+
+import java.util.Arrays;
+
+public class CoreTest {
+    @Test public void indexedFeedCountsEachNewItemOnce() {
+        Core.SwipeCounter c = new Core.SwipeCounter();
+        assertTrue(c.onScroll("a", 0, 0, 1000));
+        assertFalse(c.onScroll("a", 0, 1, 1100));
+        assertTrue(c.onScroll("a", 1, 1, 2000));
+        assertFalse(c.onScroll("a", 1, 1, 3000));
+        assertTrue(c.onScroll("a", 0, 1, 4000));
+        assertFalse(c.onScroll("a", 3, 9, 5000)); // ordinary list
+    }
+
+    @Test public void unindexedBurstIsOneSwipe() {
+        Core.SwipeCounter c = new Core.SwipeCounter();
+        assertTrue(c.onScroll("a", -1, -1, 1000));
+        assertFalse(c.onScroll("a", -1, -1, 1200));
+        assertFalse(c.onScroll("a", -1, -1, 1700));
+        assertTrue(c.onScroll("a", -1, -1, 2500));
+    }
+
+    @Test public void limitsAndLoosening() {
+        assertFalse(Core.overLimit(9, 0, 10, 0));
+        assertTrue(Core.overLimit(10, 0, 10, 0));
+        assertTrue(Core.overLimit(0, 60, 0, 1));
+        assertFalse(Core.overLimit(999, 999, 0, 0));
+        assertTrue(Core.loosens(10, 0));
+        assertTrue(Core.loosens(10, 11));
+        assertFalse(Core.loosens(10, 9));
+        assertFalse(Core.loosens(0, 50));
+    }
+
+    @Test public void goalShrinksWeekly() {
+        assertEquals(100, Core.goal(100, 10, 0));
+        assertEquals(81, Core.goal(100, 10, 2));
+    }
+
+    @Test public void bucketsIgnoreRowsOutsideTheRange() {
+        int[][] b = Core.buckets(Arrays.asList(
+                new long[]{99, 5, 5}, new long[]{100, 1, 10}, new long[]{159, 2, 20}, new long[]{160, 7, 7}),
+                100, 60, 2);
+        assertArrayEquals(new int[]{1, 2}, b[0]);
+        assertArrayEquals(new int[]{10, 20}, b[1]);
+    }
+}

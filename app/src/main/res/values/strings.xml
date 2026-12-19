@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_description">ScrollGuard counts swipes and time in the apps you choose and closes them when you hit your daily limit. Data stays on this phone.</string>
+</resources>

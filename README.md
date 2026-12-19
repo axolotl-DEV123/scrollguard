@@ -1,0 +1,35 @@
+# ScrollGuard
+
+Android app (8.0+) that counts swipes and time lost in YouTube Shorts, TikTok, Reels and any other app you pick, and blocks those apps when you hit a daily limit.
+
+## Features
+
+- Swipe counter and time lost, today and for the past hour, day, week, month and year
+- Daily limit by swipes and/or minutes
+- Looser limits only take effect the next day
+- Strict mode against disabling or uninstalling
+- Goals that shrink by a percentage each week
+- All data stays on the phone. The app has no internet permission.
+
+## Install
+
+1. Download the APK from the [Releases](../../releases) page and open it.
+2. Open ScrollGuard and tap **Enable detection**, then turn ScrollGuard on.
+3. Android 13+: if it says "restricted setting", go to Settings > Apps > ScrollGuard > ⋮ > **Allow restricted settings**, then repeat step 2.
+
+## Limits you should know
+
+- **No ordinary app can be impossible to bypass.** Strict mode closes Settings screens that show ScrollGuard and blocks direct uninstall. Safe mode, `adb` and a factory reset still get around it.
+- Detection reads Android scroll events. It cannot tell every app's short-video feed from its other full-screen lists, so scrolling a YouTube or Instagram home feed can count too.
+- App updates can change how they report scrolling, which can change the count.
+- Time counts while you keep swiping. It stops 3 minutes after the last swipe.
+
+## Build
+
+Needs JDK 17+ and the Android SDK (platform 34).
+
+```
+./gradlew testReleaseUnitTest assembleRelease
+```
+
+The APK is written to `app/build/outputs/apk/release/`. It is signed with your local debug key, so an APK built on another machine cannot update it.
