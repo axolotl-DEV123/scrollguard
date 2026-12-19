@@ -79,7 +79,9 @@ final class Store extends SQLiteOpenHelper {
     }
 
     private boolean clockTrusted() {
-        return Settings.Global.getInt(context.getContentResolver(), Settings.Global.AUTO_TIME, 1) == 1;
+        // Time zone too: jumping to UTC+14 would also start a new day.
+        return Settings.Global.getInt(context.getContentResolver(), Settings.Global.AUTO_TIME, 1) == 1
+                && Settings.Global.getInt(context.getContentResolver(), Settings.Global.AUTO_TIME_ZONE, 1) == 1;
     }
 
     Set<String> apps() {

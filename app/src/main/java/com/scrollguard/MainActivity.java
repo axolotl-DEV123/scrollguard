@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
                 .setTitle("Turn on strict mode?")
                 .setMessage("Any Settings screen that shows ScrollGuard will close, so you cannot disable, force stop "
                         + "or uninstall it. This can include the accessibility and app lists. Turning strict mode off "
-                        + "takes effect the next day. Automatic date and time must stay on.\n\n"
+                        + "takes effect the next day. Automatic date, time and time zone must stay on.\n\n"
                         + "Emergency way out: restart in safe mode.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Turn on", (d, w) -> {

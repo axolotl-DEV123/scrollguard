@@ -19,7 +19,7 @@ Android app (8.0+) that counts swipes and time lost in YouTube Shorts, TikTok, R
 
 ## Limits you should know
 
-- **No ordinary app can be impossible to bypass.** Strict mode closes Settings screens that show ScrollGuard and blocks direct uninstall. Safe mode, `adb` and a factory reset still get around it.
+- **No ordinary app can be impossible to bypass.** Strict mode closes Settings screens that show ScrollGuard and blocks direct uninstall. With a limit set, it also blocks the apps while automatic date, time or time zone is off. Safe mode, `adb` and a factory reset still get around it.
 - Detection reads Android scroll events. It cannot tell every app's short-video feed from its other full-screen lists, so scrolling a YouTube or Instagram home feed can count too.
 - App updates can change how they report scrolling, which can change the count.
 - Time counts while you keep swiping. It stops 3 minutes after the last swipe.
