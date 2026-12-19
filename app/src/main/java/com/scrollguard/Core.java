@@ -26,8 +26,8 @@ final class Core {
             lastEvent = now;
             boolean swipe;
             if (from >= 0) {
-                // Many items on screen means an ordinary list (comments, search), not a feed.
-                if (to - from > 1) return false;
+                // Two items visible means mid-swipe (or an ordinary list): wait until one page has settled.
+                if (to != from) return false;
                 swipe = from != lastIndex;
                 lastIndex = from;
             } else {
@@ -38,6 +38,29 @@ final class Core {
             lastCount = now;
             return true;
         }
+    }
+
+    /** Counts pages from scroll distances: only a move that ends one page further is a swipe. */
+    static final class Pager {
+        private long offset, lastEvent = -10_000;
+
+        /** Returns how many pages were completed by this scroll step. */
+        int onScroll(int dy, int pageHeight, long now) {
+            // A leftover from an unfinished drag or a lost event must not leak into the next swipe.
+            if (now - lastEvent > 2000) offset = 0;
+            lastEvent = now;
+            if (pageHeight <= 0) return 0;
+            offset += dy;
+            long pages = Math.round((double) offset / pageHeight);
+            if (pages == 0 || Math.abs(offset - pages * pageHeight) > pageHeight / 10) return 0;
+            offset -= pages * pageHeight;
+            return (int) Math.abs(pages);
+        }
+    }
+
+    /** Coming back within five minutes continues the session. */
+    static boolean sameSession(long lastSeenMs, long nowMs) {
+        return nowMs - lastSeenMs <= 5 * 60_000;
     }
 
     private static final Pattern SHORT_URL = Pattern.compile("(?:https?://)?(?:www\\.|m\\.)?(?:"

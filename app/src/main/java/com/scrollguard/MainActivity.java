@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.app.admin.DevicePolicyManager;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -15,6 +16,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.text.InputType;
+import android.text.format.DateFormat;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -24,6 +26,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeMap;
@@ -40,7 +43,7 @@ public class MainActivity extends Activity {
 
     private Store store;
     private LinearLayout page, setup;
-    private TextView timeToday, swipesToday, blocked, rangeText, goalText;
+    private TextView timeToday, swipesToday, blocked, rangeText, goalText, sessionText;
     private Button strict;
     private final Button[] rangeChips = new Button[RANGES.length];
     private final Button[] overlayChips = new Button[OVERLAYS.length];
@@ -84,6 +87,10 @@ public class MainActivity extends Activity {
         swipesToday = text(hero, "", 18, ACCENT);
         blocked = text(hero, "BLOCKED until tomorrow", 14, ACCENT);
         goalText = text(hero, "", 14, MUTED);
+
+        LinearLayout sessions = card("Sessions today");
+        text(sessions, "Leaving for 5 minutes or less continues the session.", 14, MUTED);
+        sessionText = text(sessions, "", 15, TEXT);
 
         LinearLayout history = card("History");
         chips(history, RANGES, rangeChips, i -> {
@@ -172,6 +179,16 @@ public class MainActivity extends Activity {
                 .append(" swipes");
         goalText.setText(goal);
 
+        List<Store.Session> sessions = store.sessionsSince(Store.startMinute(day) * 60_000);
+        StringBuilder list = new StringBuilder(sessions.size() + (sessions.size() == 1 ? " session" : " sessions"));
+        for (Store.Session s : sessions.subList(0, Math.min(10, sessions.size()))) {
+            list.append('\n').append(DateFormat.getTimeFormat(this).format(new Date(s.start)))
+                    .append("  ").append(appName(s.app))
+                    .append("  \u00b7  ").append(Core.clock(s.secs))
+                    .append("  \u00b7  ").append(s.swipes).append(" swipes");
+        }
+        sessionText.setText(list);
+
         long minutes = RANGE_MINUTES[range];
         long start = System.currentTimeMillis() / 60_000 - minutes + 1;
         int[][] bars = Core.buckets(store.since(start), start, minutes, RANGE_BARS[range]);
@@ -187,6 +204,14 @@ public class MainActivity extends Activity {
         select(overlayChips, store.prefs.getInt("overlay", Store.OVERLAY_OFF));
         strict.setText(!store.strict() ? "Turn on strict mode"
                 : store.strictEnding() ? "Strict mode ends tomorrow (tap to keep it)" : "Strict mode is ON (tap to end tomorrow)");
+    }
+
+    private CharSequence appName(String pkg) {
+        try {
+            return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0));
+        } catch (PackageManager.NameNotFoundException gone) {
+            return pkg;
+        }
     }
 
     private void toggleStrict() {

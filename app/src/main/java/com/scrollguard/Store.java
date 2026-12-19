@@ -33,18 +33,67 @@ final class Store extends SQLiteOpenHelper {
     }
 
     private Store(Context c) {
-        super(c, "history.db", null, 1);
+        super(c, "history.db", null, 2);
         context = c;
         prefs = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
     }
 
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE usage(minute INTEGER PRIMARY KEY, swipes INTEGER NOT NULL, secs INTEGER NOT NULL)");
+        createSessions(db);
     }
 
-    @Override public void onUpgrade(SQLiteDatabase db, int from, int to) {}
+    @Override public void onUpgrade(SQLiteDatabase db, int from, int to) {
+        createSessions(db);
+    }
 
-    void add(int swipes, int secs) {
+    private static void createSessions(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE sessions(id INTEGER PRIMARY KEY, app TEXT NOT NULL, start INTEGER NOT NULL, "
+                + "last INTEGER NOT NULL, swipes INTEGER NOT NULL, secs INTEGER NOT NULL)");
+    }
+
+    static final class Session {
+        String app;
+        long start, swipes, secs;
+    }
+
+    /** Adds to the history and to the app's session; (0,0) only keeps the session alive. */
+    void record(String app, int swipes, int secs) {
+        if (swipes != 0 || secs != 0) add(swipes, secs);
+        long now = System.currentTimeMillis();
+        SQLiteDatabase db = getWritableDatabase();
+        long id = 0;
+        try (Cursor c = db.rawQuery("SELECT id,last FROM sessions WHERE app=? ORDER BY id DESC LIMIT 1", new String[]{app})) {
+            if (c.moveToFirst() && Core.sameSession(c.getLong(1), now)) id = c.getLong(0);
+        }
+        if (id == 0) {
+            db.execSQL("INSERT INTO sessions(app,start,last,swipes,secs) VALUES(?,?,?,?,?)",
+                    new Object[]{app, now, now, swipes, secs});
+        } else {
+            db.execSQL("UPDATE sessions SET last=?, swipes=swipes+?, secs=secs+? WHERE id=?",
+                    new Object[]{now, swipes, secs, id});
+        }
+    }
+
+    /** Newest first. Glances with neither a swipe nor played time are left out. */
+    List<Session> sessionsSince(long millis) {
+        List<Session> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT app,start,swipes,secs FROM sessions WHERE start>=? AND (swipes>0 OR secs>0) ORDER BY start DESC",
+                new String[]{String.valueOf(millis)})) {
+            while (c.moveToNext()) {
+                Session s = new Session();
+                s.app = c.getString(0);
+                s.start = c.getLong(1);
+                s.swipes = c.getLong(2);
+                s.secs = c.getLong(3);
+                out.add(s);
+            }
+        }
+        return out;
+    }
+
+    private void add(int swipes, int secs) {
         long minute = System.currentTimeMillis() / 60_000;
         SQLiteDatabase db = getWritableDatabase();
         db.execSQL("INSERT OR IGNORE INTO usage VALUES(?,0,0)", new Object[]{minute});
@@ -70,7 +119,7 @@ final class Store extends SQLiteOpenHelper {
         }
     }
 
-    private static long startMinute(long day) {
+    static long startMinute(long day) {
         return LocalDate.ofEpochDay(day).atStartOfDay(ZoneId.systemDefault()).toEpochSecond() / 60;
     }
 

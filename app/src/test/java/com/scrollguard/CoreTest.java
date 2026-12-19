@@ -13,7 +13,8 @@ public class CoreTest {
         assertFalse(c.onScroll("a", 0, 1, 1100));
         assertTrue(c.onScroll("a", 1, 1, 2000));
         assertFalse(c.onScroll("a", 1, 1, 3000));
-        assertTrue(c.onScroll("a", 0, 1, 4000));
+        assertFalse(c.onScroll("a", 0, 1, 4000)); // half swipe back
+        assertTrue(c.onScroll("a", 0, 0, 4100));
         assertFalse(c.onScroll("a", 3, 9, 5000)); // ordinary list
     }
 
@@ -45,6 +46,28 @@ public class CoreTest {
         assertNotNull(Core.shortPage("tiktok.com/foryou"));
         assertNull(Core.shortPage("google.com/search?q=youtube.com/shorts/"));
         assertNull(Core.shortPage("youtube shorts"));
+    }
+
+    @Test public void pagerCountsOnlyCompletedSwipes() {
+        Core.Pager p = new Core.Pager();
+        // Distances captured from YouTube Shorts on a Galaxy S22+.
+        assertEquals(0, p.onScroll(0, 2014, 1000));
+        assertEquals(0, p.onScroll(851, 2014, 2000));
+        assertEquals(1, p.onScroll(980, 2014, 2100)); // 1831 of 2014 is close enough
+        assertEquals(0, p.onScroll(183, 2014, 2200));
+        // Half swipe that snaps back.
+        assertEquals(0, p.onScroll(900, 2014, 6000));
+        assertEquals(0, p.onScroll(-900, 2014, 6300));
+        // Backwards is a swipe too.
+        assertEquals(1, p.onScroll(-2014, 2014, 9000));
+        // An abandoned drag does not add up with the next one.
+        assertEquals(0, p.onScroll(900, 2014, 12_000));
+        assertEquals(0, p.onScroll(900, 2014, 20_000));
+    }
+
+    @Test public void sessionsSurviveShortBreaks() {
+        assertTrue(Core.sameSession(0, 300_000));
+        assertFalse(Core.sameSession(0, 300_001));
     }
 
     @Test public void clockFormat() {

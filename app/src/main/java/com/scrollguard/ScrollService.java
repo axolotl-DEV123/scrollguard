@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -36,12 +37,14 @@ public class ScrollService extends AccessibilityService {
     }
 
     private final Core.SwipeCounter counter = new Core.SwipeCounter();
+    private final Core.Pager pager = new Core.Pager();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private String feedApp;
     private String lastShort;
     private long lastSwipe;
     private long lastKick;
     private long lastCheck;
+    private boolean heard;
     private TextView overlay;
 
     private final Runnable tick = new Runnable() {
@@ -58,7 +61,13 @@ public class ScrollService extends AccessibilityService {
                 hideOverlay();
                 return;
             }
-            Store.get(ScrollService.this).add(0, 1);
+            // A paused video is not time lost. The session still stays alive while it is on screen.
+            // Silence only means "paused" once this video has made sound: muted web videos still count.
+            // shortcut: any app's audio counts (e.g. music over a paused video); per-app playback needs notification access.
+            boolean sound = getSystemService(AudioManager.class).isMusicActive();
+            heard |= sound;
+            boolean playing = sound || !heard;
+            Store.get(ScrollService.this).record(pkg, 0, playing ? 1 : 0);
             showOverlay();
             enforce(pkg);
         }
@@ -120,9 +129,16 @@ public class ScrollService extends AccessibilityService {
                 lastCheck = now;
                 enforce(pkg);
             }
-        } else if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED && isSwipeSource(pkg, event)
-                && counter.onScroll(pkg, event.getFromIndex(), event.getToIndex(), event.getEventTime())) {
-            swiped(pkg);
+        } else if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED && isSwipeSource(pkg, event)) {
+            if (pkg.equals(YOUTUBE) && Build.VERSION.SDK_INT >= 28) {
+                // Shorts reports distances, so count only pages that really changed, not half swipes.
+                Rect page = new Rect();
+                event.getSource().getBoundsInScreen(page);
+                int pages = pager.onScroll(event.getScrollDeltaY(), page.height(), event.getEventTime());
+                for (int i = 0; i < pages; i++) swiped(pkg);
+            } else if (counter.onScroll(pkg, event.getFromIndex(), event.getToIndex(), event.getEventTime())) {
+                swiped(pkg);
+            }
         }
     }
 
@@ -143,8 +159,9 @@ public class ScrollService extends AccessibilityService {
 
     private void swiped(String pkg) {
         feedApp = pkg;
+        heard = false;
         lastSwipe = SystemClock.elapsedRealtime();
-        Store.get(this).add(1, 0);
+        Store.get(this).record(pkg, 1, 0);
         if (overlay != null) showOverlay();
         enforce(pkg);
     }
@@ -153,8 +170,7 @@ public class ScrollService extends AccessibilityService {
         AccessibilityNodeInfo source = event.getSource();
         if (pkg.equals(YOUTUBE)) {
             // Only the Shorts pager. It also reports a zero-distance scroll when it merely loads.
-            if (source == null || !SHORTS_PAGER.equals(source.getViewIdResourceName())) return false;
-            return Build.VERSION.SDK_INT < 28 || event.getScrollDeltaY() != 0;
+            return source != null && SHORTS_PAGER.equals(source.getViewIdResourceName());
         }
         if (source == null) return true;
         // Short-video feeds fill the screen; comment sheets and carousels do not.
